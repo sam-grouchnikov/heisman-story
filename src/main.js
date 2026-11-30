@@ -534,7 +534,8 @@ document.addEventListener('click', event => {
 
   event.preventDefault()
   citationTitle.textContent = `Citation [${source.number}]`
-  citationText.replaceChildren(...formatCitation(source))
+  citationText.textContent = ''
+  citationText.append(...formatCitation(source))
   const pages = link.classList.contains('quiz-page-ref') ? link.textContent : ''
   citationPages.textContent = pages
   citationPages.hidden = !pages
