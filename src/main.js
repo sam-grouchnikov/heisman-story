@@ -239,7 +239,7 @@ const next = timeline.querySelector('[aria-label="Next event"]')
 const eventCounter = timeline.querySelector('.event-navigation output')
 eventCounter.lastChild.nodeValue = ` ${formatNumber(events.length)}`
 const scrollHint = timeline.querySelector('p.timeline-scroll-hint')
-const conclusionLink = timeline.querySelector('a.timeline-scroll-hint')
+const nextSectionLink = timeline.querySelector('a.timeline-scroll-hint')
 
 timeline.style.setProperty('--reel-length', reelLength)
 timeline.style.setProperty('--event-intervals', lastEvent)
@@ -298,7 +298,7 @@ function renderTimeline(position) {
     previous.disabled = index === 0
     next.disabled = index === lastEvent
     scrollHint.hidden = index === lastEvent
-    conclusionLink.hidden = index !== lastEvent
+    nextSectionLink.hidden = index !== lastEvent
   }
 
   slider.style.setProperty('--timeline-progress', sliderPercent(position))
