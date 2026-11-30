@@ -35,6 +35,49 @@ watchScrollProgress(intro, introScene, progress => {
   introScene.style.setProperty('--yard-number-travel', `${travel % 84 * 0.45}px`)
 })
 
+const quiz = document.getElementById('quiz')
+const quizBackdrop = quiz.querySelector('.quiz-backdrop')
+const quizSteps = [...quiz.querySelectorAll('.quiz-step')]
+const quizLinks = [...quiz.querySelectorAll('.quiz-yard-lines a')]
+const quizCount = quiz.querySelector('.quiz-count span')
+let activeQuizIndex = 0
+
+watchScrollProgress(quiz, quizBackdrop, progress => {
+  quizBackdrop.style.setProperty('--quiz-drift', `${progress * 128}px`)
+  const readingLine = window.innerHeight * .56
+  const visibleIndex = quizSteps.findIndex(step => step.getBoundingClientRect().bottom > readingLine)
+  const index = visibleIndex === -1 ? quizSteps.length - 1 : visibleIndex
+  if (index === activeQuizIndex) return
+
+  quizLinks[activeQuizIndex]?.removeAttribute('aria-current')
+  quizSteps[activeQuizIndex]?.classList.remove('is-current')
+  quizLinks[index].setAttribute('aria-current', 'step')
+  quizSteps[index].classList.add('is-current')
+  quizCount.textContent = formatNumber(index + 1)
+  quiz.style.setProperty('--quiz-position', `${(index + .5) / quizSteps.length * 100}%`)
+  activeQuizIndex = index
+})
+
+for (const question of quiz.querySelectorAll('.quiz-question')) {
+  const answers = question.elements.answer
+  const result = question.querySelector('.quiz-result')
+  const explanation = question.querySelector('.quiz-explanation')
+  const correctAnswer = Array.from(answers).find(answer => answer.value === question.dataset.answer)
+  const correctLabel = correctAnswer.labels[0].textContent.trim()
+
+  question.addEventListener('submit', event => {
+    event.preventDefault()
+    const isCorrect = answers.value === correctAnswer.value
+    result.textContent = isCorrect ? 'Correct!' : `Incorrect. The answer is ${correctLabel}.`
+    explanation.hidden = false
+  })
+
+  question.addEventListener('change', () => {
+    result.textContent = ''
+    explanation.hidden = true
+  })
+}
+
 const overview = document.getElementById('overview')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 let snapTimer = 0
@@ -124,50 +167,57 @@ function eventImage(src, alt, className = '') {
   return image
 }
 
-function appendCitationRefs(element, numbers, linked = true) {
+function appendCitationRefs(element, numbers) {
   if (!numbers || !numbers.length) return
 
   const refs = document.createElement('span')
   refs.className = 'citation-refs'
   for (const number of numbers) {
-    const reference = textElement(linked ? 'a' : 'span', `[${number}]`)
-    if (linked) {
-      reference.href = `#source-${number}`
-      reference.setAttribute('aria-label', `Works Cited source ${number}`)
-    }
+    const reference = textElement('a', `[${number}]`)
+    reference.href = `#source-${number}`
+    reference.setAttribute('aria-label', `Works Cited source ${number}`)
+    reference.setAttribute('aria-haspopup', 'dialog')
     refs.append(reference)
   }
   element.append(refs)
 }
 
-function appendImageCitation(element, src, linked = true) {
+function appendImageCitation(element, src, showContextNote = true) {
   const citation = imageCitations[src]
   if (!citation) return
 
   const credit = textElement('span', citation.context ? 'Context' : citation.credit || 'Image source')
   credit.className = 'image-citation'
-  appendCitationRefs(credit, citation.numbers, linked)
-  if (citation.context && linked) credit.append(textElement('span', ' · Image credit unverified'))
+  appendCitationRefs(credit, citation.numbers)
+  if (citation.context && showContextNote) credit.append(textElement('span', ' · Image credit unverified'))
   element.append(credit)
 }
 
+function formatCitation({ entry, container, details }) {
+  return [entry ? `${entry} ` : '', textElement('cite', container), details]
+}
+
 const citationList = document.querySelector('.citation-list')
-for (const { number, entry, container, details, url } of worksCited) {
+for (const source of worksCited) {
+  const { number, entry, container, url, category = 'Other' } = source
   const item = document.createElement('li')
   item.id = `source-${number}`
   item.tabIndex = -1
   const numberLabel = textElement('span', `[${number}]`)
   numberLabel.className = 'citation-number'
+  const citationDetails = document.createElement('div')
+  const categoryLabel = textElement('span', category)
+  categoryLabel.className = 'citation-category'
   const citation = document.createElement('p')
-  if (entry) citation.append(`${entry} `)
-  citation.append(textElement('cite', container), details)
+  citation.append(...formatCitation(source))
   if (url) {
     const link = textElement('a', 'View source')
     link.href = url
     link.setAttribute('aria-label', `Open source ${number}: ${entry || container}`)
     citation.append(' ', link)
   }
-  item.append(numberLabel, citation)
+  citationDetails.append(categoryLabel, citation)
+  item.append(numberLabel, citationDetails)
   citationList.append(item)
 }
 
@@ -189,7 +239,7 @@ const next = timeline.querySelector('[aria-label="Next event"]')
 const eventCounter = timeline.querySelector('.event-navigation output')
 eventCounter.lastChild.nodeValue = ` ${formatNumber(events.length)}`
 const scrollHint = timeline.querySelector('p.timeline-scroll-hint')
-const citedLink = timeline.querySelector('a.timeline-scroll-hint')
+const conclusionLink = timeline.querySelector('a.timeline-scroll-hint')
 
 timeline.style.setProperty('--reel-length', reelLength)
 timeline.style.setProperty('--event-intervals', lastEvent)
@@ -248,7 +298,7 @@ function renderTimeline(position) {
     previous.disabled = index === 0
     next.disabled = index === lastEvent
     scrollHint.hidden = index === lastEvent
-    citedLink.hidden = index !== lastEvent
+    conclusionLink.hidden = index !== lastEvent
   }
 
   slider.style.setProperty('--timeline-progress', sliderPercent(position))
@@ -270,7 +320,7 @@ function renderReel(position) {
     if (angle <= 0 || angle >= trackEnd) continue
 
     const { y, halfWidth, scale } = projectArc(angle)
-    const { card, date } = visibleCards.get(index) || createCard(index)
+    const { card, openButton, citations, date } = visibleCards.get(index) || createCard(index)
     indices.add(index)
     if (!card.parentNode) {
       cards.insertBefore(card, nextCard)
@@ -281,7 +331,8 @@ function renderReel(position) {
 
     const active = index === currentIndex
     card.classList.toggle('is-current', active)
-    card.tabIndex = active ? 0 : -1
+    openButton.tabIndex = active ? 0 : -1
+    for (const reference of citations) reference.tabIndex = openButton.tabIndex
     card.style.setProperty('--card-x', `${lanes[index % lanes.length] * halfWidth * 100}%`)
     card.style.setProperty('--card-y', `${y * 100}%`)
     card.style.setProperty('--card-scale', scale / readingScale)
@@ -306,16 +357,17 @@ function createCard(index) {
   const card = cardTemplate.content.firstElementChild.cloneNode(true)
   card.classList.add(`era-${event.chapter.id}`)
   card.style.zIndex = events.length - index
-  card.setAttribute('aria-label', `Open ${event.title}, ${event.chapter.title}`)
+  const openButton = card.querySelector('.event-card-open')
+  openButton.setAttribute('aria-label', `Open ${event.title}, ${event.chapter.title}`)
   card.querySelector('.event-card-era').textContent = event.chapter.title
   card.querySelector('.event-card-title').textContent = event.title
   const cardDate = card.querySelector('.event-date')
   cardDate.textContent = event.date || 'Date placeholder'
-  appendCitationRefs(cardDate, event.summary.citations, false)
+  appendCitationRefs(cardDate, event.summary.citations)
 
   const preview = card.querySelector('.event-card-preview')
   if (event.summary.description) {
-    appendCitationRefs(preview, event.summary.previewCitations, false)
+    appendCitationRefs(preview, event.summary.previewCitations)
     preview.append(` ${event.summary.description}`)
   } else {
     preview.remove()
@@ -329,9 +381,9 @@ function createCard(index) {
     placeholder.replaceWith(image, credit)
   }
 
-  card.addEventListener('click', () => openEvent(index))
+  openButton.addEventListener('click', () => openEvent(index))
   const date = textElement('span', event.date || formatNumber(index + 1))
-  const entry = { card, date }
+  const entry = { card, openButton, citations: card.querySelectorAll('.citation-refs a'), date }
   visibleCards.set(index, entry)
   return entry
 }
@@ -409,7 +461,7 @@ let followingCitation = false
 function restoreTimelineFocus() {
   document.documentElement.classList.remove('event-detail-open')
   const activeCard = visibleCards.get(currentIndex)
-  if (activeCard && !followingCitation) activeCard.card.focus({ preventScroll: true })
+  if (activeCard && !followingCitation) activeCard.openButton.focus({ preventScroll: true })
   followingCitation = false
 }
 
@@ -448,12 +500,61 @@ if (nativeDialog) {
   })
 }
 
-dialog.addEventListener('click', event => {
-  const citation = event.target.closest('.citation-refs a')
-  if (!citation || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+const citationDialog = document.querySelector('.citation-dialog')
+const citationTitle = citationDialog.querySelector('h2')
+const citationText = citationDialog.querySelector('#citation-dialog-text')
+const citationPages = citationDialog.querySelector('.citation-dialog-pages')
+const citationJump = citationDialog.querySelector('.citation-jump')
+const citationSelector = '.citation-refs a[href^="#source-"], .quiz-page-ref'
+
+if (nativeDialog) {
+  for (const link of document.querySelectorAll(citationSelector)) link.setAttribute('aria-haspopup', 'dialog')
+}
+
+function unmodifiedClick(event) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+function leaveEventForCitation() {
+  if (!dialog.hasAttribute('open')) return
   followingCitation = true
   document.documentElement.classList.remove('event-detail-open')
   closeEvent()
+}
+
+document.addEventListener('click', event => {
+  const link = event.target.closest(citationSelector)
+  if (!link || !unmodifiedClick(event)) return
+  if (!nativeDialog) {
+    leaveEventForCitation()
+    return
+  }
+  const source = worksCited.find(({ number }) => link.hash === `#source-${number}`)
+  if (!source) return
+
+  event.preventDefault()
+  citationTitle.textContent = `Citation [${source.number}]`
+  citationText.replaceChildren(...formatCitation(source))
+  const pages = link.classList.contains('quiz-page-ref') ? link.textContent : ''
+  citationPages.textContent = pages
+  citationPages.hidden = !pages
+  citationJump.href = link.hash
+  citationDialog.showModal()
+})
+
+citationDialog.addEventListener('click', event => {
+  if (event.target === citationDialog) citationDialog.close()
+})
+
+citationJump.addEventListener('click', event => {
+  if (!unmodifiedClick(event)) return
+  const target = document.getElementById(citationJump.hash.slice(1))
+  citationDialog.close()
+  leaveEventForCitation()
+  requestAnimationFrame(() => {
+    target.focus({ preventScroll: true })
+    target.scrollIntoView()
+  })
 })
 
 previous.addEventListener('click', () => goToEvent(currentIndex - 1))

@@ -2,17 +2,17 @@ export default {
   summary: {
     title: 'Heisman’s Departure from Tech',
     date: '1919–1920',
-    citations: [5, 28],
+    citations: [4, 22],
     image: '/images/Football Team at Penn coached by Heisman.png',
     imageAlt: 'University of Pennsylvania football players pose with their coaches',
     description: 'After 16 seasons at Georgia Tech, Heisman returned to his alma mater to coach Penn.',
-    previewCitations: [5, 28],
+    previewCitations: [4, 22],
   },
   content: [
     {
       type: 'paragraph',
       text: 'Georgia Tech finished 7–3 in Heisman’s final season. In 1920, he returned to the University of Pennsylvania, where he had played football and earned his law degree. William Alexander succeeded him at Tech.',
-      citations: [9, 24, 28],
+      citations: [7, 18, 22],
     },
     {
       type: 'paragraph',

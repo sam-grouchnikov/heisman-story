@@ -2,7 +2,7 @@ export default {
   summary: {
     title: "Contributions to the Game of Football",
     date: "1892–1954",
-    citations: [5, 6, 16],
+    citations: [4, 5, 11],
     image: "/images/“Principles of Football” by John Heisman.png",
     imageAlt: "Cover of Principles of Football by John Heisman",
   },
@@ -10,12 +10,12 @@ export default {
     {
       type: "paragraph",
       text: "Heisman was one of the most prominent proponents for legalizing the forward pass. He is credited with the center snap, the “hike” signal, and the jump shift. He also advocated for scoreboards that showed downs and yardage, helping players and fans understand the game.",
-      citations: [5, 6, 20],
+      citations: [4, 5, 14],
     },
     {
       type: "paragraph",
       text: "After leaving Georgia Tech, he wrote Principles of Football, which explained the strategic, physical, and mental sides of the game.",
-      citations: [14, 30],
+      citations: [9, 24],
     },
     {
       type: "paragraph",
@@ -25,7 +25,7 @@ export default {
     {
       type: "paragraph",
       text: "Heisman helped organize a national association of football coaches. He was inducted into the College Football Hall of Fame in 1954.",
-      citations: [5, 6, 16],
+      citations: [4, 5, 11],
     },
   ],
 }
